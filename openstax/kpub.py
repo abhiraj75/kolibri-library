@@ -102,6 +102,10 @@ def chapter_kpub(book_slug, chapter_slug, out_dir):
             element.decompose()
         for element in page.find_all(style=True):
             del element["style"]
+        # label was CSS-only
+        for summary in page.find_all("summary", attrs={"data-content": True}):
+            if not summary.get_text(strip=True):
+                summary.string = summary["data-content"]
         localize_images(page, images)
         rewrite_links(page, book_slug, set(slugs), book_slugs)
         sections.append('<section id="{}">{}</section>'.format(slug, page))
@@ -133,6 +137,7 @@ def check(out_path, slugs):
     document = BeautifulSoup(index_html, "html5lib")
     equations = len(document.find_all("math"))
     assert equations > 0, "no MathML left"
+    assert all(s.get_text(strip=True) for s in document.find_all("summary")), "unlabelled toggle"
     for img in document.find_all("img"):
         assert img["src"] in names, "missing image " + img["src"]
     hrefs = [link["href"] for link in document.find_all("a", href=True)]
