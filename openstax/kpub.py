@@ -106,6 +106,10 @@ def chapter_kpub(book_slug, chapter_slug, out_dir):
         for summary in page.find_all("summary", attrs={"data-content": True}):
             if not summary.get_text(strip=True):
                 summary.string = summary["data-content"]
+        # "Checkpoint3.1" for screen readers
+        for label in page.select("span.os-title-label"):
+            if label.string and not label.string.endswith(" "):
+                label.string += " "
         localize_images(page, images)
         rewrite_links(page, book_slug, set(slugs), book_slugs)
         sections.append('<section id="{}">{}</section>'.format(slug, page))
@@ -138,6 +142,7 @@ def check(out_path, slugs):
     equations = len(document.find_all("math"))
     assert equations > 0, "no MathML left"
     assert all(s.get_text(strip=True) for s in document.find_all("summary")), "unlabelled toggle"
+    assert all(s.string.endswith(" ") for s in document.select("span.os-title-label") if s.string), "label glued to number"
     for img in document.find_all("img"):
         assert img["src"] in names, "missing image " + img["src"]
     hrefs = [link["href"] for link in document.find_all("a", href=True)]
