@@ -97,18 +97,19 @@ def localize_images(page, images):
         img["src"] = name
 
 
-def rewrite_links(page, book_slug, chapter_slugs, book_slugs):
+def rewrite_links(page, page_slug, book_slug, chapter_slugs, book_slugs):
     prefix = "{}/books/{}/pages/".format(SITE, book_slug)
+    # pages reuse each other's ids
+    for element in page.find_all(id=True):
+        element["id"] = "{}_{}".format(page_slug, element["id"])
     for link in page.find_all("a", href=True):
-        if link["href"].startswith("#"):
-            continue
-        # "slug", "./slug" or "../../percent-encoded-book/pages/slug"
-        url = urljoin(prefix, link["href"]).replace("http://openstax.org/", SITE + "/")
+        # "#id", "slug", "./slug" or "../../percent-encoded-book/pages/slug"
+        url = urljoin(prefix + page_slug, link["href"]).replace("http://openstax.org/", SITE + "/")
         slug, _, fragment = unquote(url).replace(prefix, "").partition("#")
         # target id lives here
         fragment = fragment or link.get("data-page-fragment")
         if slug in chapter_slugs:
-            link["href"] = "#" + (fragment or slug)
+            link["href"] = "#{}_{}".format(slug, fragment) if fragment else "#" + slug
         elif slug in book_slugs:
             link.unwrap()  # other chapter, unreachable
         else:
@@ -150,7 +151,7 @@ def chapter_kpub(book_slug, chapter_slug, out_dir, tree=None):
             if label.string and not label.string.endswith(" "):
                 label.string += " "
         localize_images(page, images)
-        rewrite_links(page, book_slug, set(slugs), book_slugs)
+        rewrite_links(page, slug, book_slug, set(slugs), book_slugs)
         sections.append('<section id="{}">{}</section>'.format(slug, page))
 
     index_html = (
@@ -194,7 +195,9 @@ def check(out_path, slugs):
         page for page in pages
         if page and page[2] in slugs and os.path.basename(out_path).startswith(page[1] + "-")
     ], "unrewritten chapter link"
-    ids = {element["id"] for element in document.find_all(id=True)}
+    ids = [element["id"] for element in document.find_all(id=True)]
+    assert len(ids) == len(set(ids)), "links to a repeated id go to the wrong place"
+    ids = set(ids)
     anchors = [href[1:] for href in hrefs if href.startswith("#")]
     resolved = sum(anchor in ids for anchor in anchors)
     assert resolved >= 0.95 * len(anchors), "{}/{} anchors resolve".format(resolved, len(anchors))
