@@ -138,6 +138,9 @@ def chapter_kpub(book_slug, chapter_slug, out_dir, tree=None):
             element.decompose()
         for element in page.find_all(style=True):
             del element["style"]
+        # "Click to enlarge" needs JS, and Kolibri adds its own
+        for button in page.select("button.image-button-wrapper"):
+            button.unwrap()
         # label was CSS-only
         for summary in page.find_all("summary", attrs={"data-content": True}):
             if not summary.get_text(strip=True):
@@ -179,6 +182,7 @@ def check(out_path, slugs):
     equations = len(document.find_all("math"))
     assert all(s.get_text(strip=True) for s in document.find_all("summary")), "unlabelled toggle"
     assert all(s.string.endswith(" ") for s in document.select("span.os-title-label") if s.string), "label glued to number"
+    assert not document.find("button"), "dead button"
     for img in document.find_all("img"):
         assert img["src"] in names, "missing image " + img["src"]
         assert img["src"].rsplit(".", 1)[-1] in IMAGE_EXTENSIONS.values(), "unknown image type " + img["src"]
